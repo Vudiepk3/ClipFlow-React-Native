@@ -24,7 +24,7 @@ jobs:
           node-version: '20'
 
       - name: Install native-app dependencies
-        run: npm install
+        run: npm install --legacy-peer-deps
 
       - name: TypeScript check
         run: npx tsc --noEmit
