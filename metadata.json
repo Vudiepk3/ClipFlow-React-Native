@@ -1,0 +1,6 @@
+{
+  "name": "ClipFlow — Quản lý Video & Ảnh TikTok",
+  "description": "Ứng dụng đa nền tảng (Web, Android, iOS) hỗ trợ nhà sáng tạo nội dung quản lý, chuẩn hóa và chia sẻ video & ảnh lên TikTok an toàn.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
