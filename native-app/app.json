@@ -11,10 +11,14 @@
       "bundleIdentifier": "com.aistudio.clipflow.vqtkmn",
       "infoPlist": {
         "NSPhotoLibraryUsageDescription": "ClipFlow chỉ truy cập những video và ảnh bạn chọn để chuẩn bị đăng lên TikTok.",
+        "NSPhotoLibraryAddUsageDescription": "ClipFlow lưu video và ảnh đã chuẩn hóa vào Thư viện Ảnh để bạn mở trực tiếp trong ứng dụng TikTok trên iOS.",
         "LSApplicationQueriesSchemes": [
+          "snssdk1180",
           "snssdk1233",
           "tiktok",
-          "musically"
+          "musically",
+          "tiktokopensdk",
+          "tiktoksharesdk"
         ]
       }
     },
@@ -35,6 +39,13 @@
         "expo-image-picker",
         {
           "photosPermission": "ClipFlow sử dụng trình chọn hệ thống để bạn chọn video và ảnh đăng TikTok."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "savePhotosPermission": "ClipFlow lưu video/ảnh đã chuẩn hóa để chia sẻ sang TikTok trên iOS.",
+          "isAccessMediaLocationEnabled": false
         }
       ],
       "expo-video"

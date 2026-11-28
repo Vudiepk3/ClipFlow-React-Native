@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Download,
@@ -7,11 +7,13 @@ import {
   X,
   Loader2,
   Info,
+  Smartphone,
 } from 'lucide-react';
 import { MediaItem, PreparedShareFile } from '../types/media';
 import { formatFileSize } from '../utils/mediaFormatter';
 import {
   downloadPreparedFile,
+  isIOSDevice,
   prepareMediaForTikTok,
   triggerNativeShareIfSupported,
 } from '../utils/tiktokShareHelper';
@@ -31,6 +33,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
   const [prepared, setPrepared] = useState<PreparedShareFile[]>([]);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const isIOS = useMemo(() => isIOSDevice(), []);
 
   useEffect(() => {
     if (!open || items.length === 0) {
@@ -81,7 +84,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     if (prepared.length === 0) return;
     const result = await triggerNativeShareIfSupported(prepared);
     if (result.shared) {
-      setStatusMessage('Đã mở bảng chia sẻ hệ thống. Hãy chọn TikTok để hoàn tất đăng bài.');
+      setStatusMessage(
+        isIOS
+          ? 'Đã mở bảng chia sẻ iOS. Hãy chọn "Lưu hình ảnh" / "Lưu video" vào Ảnh rồi nhấn "Mở ứng dụng TikTok" bên dưới.'
+          : 'Đã mở bảng chia sẻ hệ thống. Hãy chọn TikTok để hoàn tất đăng bài.'
+      );
     } else if (result.reason) {
       setStatusMessage(result.reason);
     }
@@ -91,7 +98,11 @@ export const ShareModal: React.FC<ShareModalProps> = ({
     for (const file of prepared) {
       downloadPreparedFile(file);
     }
-    setStatusMessage(`Đã tải xuống ${prepared.length} tệp chuẩn hóa tương thích TikTok.`);
+    setStatusMessage(
+      isIOS
+        ? `Đã tải ${prepared.length} tệp chuẩn hóa (mở ứng dụng Tệp hoặc Ảnh trên iPhone rồi bấm "Mở ứng dụng TikTok").`
+        : `Đã tải xuống ${prepared.length} tệp chuẩn hóa tương thích TikTok.`
+    );
   };
 
   return (
@@ -117,7 +128,9 @@ export const ShareModal: React.FC<ShareModalProps> = ({
               Chia sẻ lên TikTok ({items.length} tệp)
             </h2>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Tự động chuẩn hóa ảnh đặc thù (HEIC, WEBP, ảnh lớn) sang JPEG tiêu chuẩn để tránh lỗi xử lý trên TikTok.
+              {isIOS
+                ? 'Trên iOS/iPhone, ứng dụng TikTok không nhận tệp trực tiếp từ bảng chia sẻ trình duyệt — hãy lưu tệp chuẩn hóa vào Ảnh rồi mở thẳng app TikTok.'
+                : 'Tự động chuẩn hóa ảnh đặc thù (HEIC, WEBP, ảnh lớn) sang JPEG tiêu chuẩn để tránh lỗi xử lý trên TikTok.'}
             </p>
           </div>
           <button
@@ -174,6 +187,21 @@ export const ShareModal: React.FC<ShareModalProps> = ({
           )}
         </div>
 
+        {isIOS && (
+          <div className="mt-3 p-3 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300 space-y-1">
+            <div className="font-semibold text-slate-900 dark:text-white">
+              Quy trình chuẩn trên iPhone / iPad:
+            </div>
+            <div>
+              1. Nhấn <span className="font-semibold">Lưu vào Ảnh / Tệp</span> và chọn{' '}
+              <span className="font-semibold">Lưu hình ảnh / Lưu video</span> trong bảng chia sẻ iOS.
+            </div>
+            <div>
+              2. Nhấn <span className="font-semibold">Mở ứng dụng TikTok</span> để chuyển thẳng sang TikTok và chọn file vừa lưu.
+            </div>
+          </div>
+        )}
+
         {statusMessage && (
           <div className="mt-3 p-3 rounded-xl bg-cyan-50 dark:bg-cyan-500/10 border border-cyan-200 dark:border-cyan-500/30 flex items-start gap-2.5 text-xs text-cyan-800 dark:text-cyan-200">
             <Info className="w-4 h-4 shrink-0 mt-0.5" />
@@ -189,7 +217,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             className="flex-1 min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#FF3B5C] hover:bg-[#E11D48] text-white text-sm font-semibold transition-colors disabled:opacity-50 whitespace-nowrap"
           >
             <Share2 className="w-4 h-4" />
-            <span>Chia sẻ qua hệ thống / TikTok</span>
+            <span>{isIOS ? 'Lưu vào Ảnh / Tệp (iOS)' : 'Chia sẻ qua hệ thống / TikTok'}</span>
           </button>
 
           <button
@@ -202,15 +230,27 @@ export const ShareModal: React.FC<ShareModalProps> = ({
             <span>Tải tệp chuẩn</span>
           </button>
 
-          <a
-            href="https://www.tiktok.com/upload"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-medium transition-colors whitespace-nowrap"
-          >
-            <ExternalLink className="w-4 h-4" />
-            <span>Mở TikTok</span>
-          </a>
+          {isIOS ? (
+            <a
+              href="https://www.tiktok.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[#00B4BD]/50 bg-cyan-50/50 dark:bg-cyan-950/30 text-[#008C94] dark:text-[#22D3EE] text-sm font-semibold transition-colors whitespace-nowrap"
+            >
+              <Smartphone className="w-4 h-4" />
+              <span>Mở ứng dụng TikTok</span>
+            </a>
+          ) : (
+            <a
+              href="https://www.tiktok.com/upload"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-medium transition-colors whitespace-nowrap"
+            >
+              <ExternalLink className="w-4 h-4" />
+              <span>Mở TikTok</span>
+            </a>
+          )}
         </div>
       </div>
     </div>

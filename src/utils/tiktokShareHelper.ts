@@ -1,5 +1,18 @@
 import { MediaItem, PreparedShareFile } from '../types/media';
 
+export function isIOSDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return (
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
+}
+
+export function isAndroidDevice(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /Android/i.test(navigator.userAgent);
+}
+
 async function resolveItemBlob(item: MediaItem): Promise<Blob> {
   if (item.blob) return item.blob;
   if (item.staticAssetUrl) {
@@ -30,7 +43,8 @@ async function normalizePhotoBlob(
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
       el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error('Không thể giải mã định dạng ảnh trên trình duyệt này.'));
+      el.onerror = () =>
+        reject(new Error('Không thể giải mã định dạng ảnh trên trình duyệt này.'));
       el.src = objectUrl;
     });
 
@@ -44,9 +58,8 @@ async function normalizePhotoBlob(
     const oversized = scale < 1;
 
     if (isAlreadyStandardJpegOrPng && !oversized) {
-      const cleanName = fileName;
       return {
-        file: new File([blob], cleanName, { type: lowerMime }),
+        file: new File([blob], fileName, { type: lowerMime }),
         wasNormalized: false,
         note: 'Giữ nguyên chuẩn JPEG/PNG gốc',
       };
@@ -86,7 +99,6 @@ async function normalizePhotoBlob(
         : 'Đã chuyển đổi sang JPEG tiêu chuẩn cho TikTok',
     };
   } catch {
-    // Safe fallback if browser cannot decode exotic HEIC natively
     const fallbackFile = new File([blob], fileName, {
       type: mimeType || 'application/octet-stream',
     });
@@ -139,6 +151,23 @@ export async function prepareMediaForTikTok(
   return results;
 }
 
+export function canUseFileShare(files: File[]): boolean {
+  if (
+    typeof navigator === 'undefined' ||
+    typeof navigator.share !== 'function' ||
+    typeof navigator.canShare !== 'function' ||
+    files.length === 0
+  ) {
+    return false;
+  }
+  try {
+    // On iOS Safari, passing ONLY { files } is required for media share / Save to Photos
+    return navigator.canShare({ files });
+  } catch {
+    return false;
+  }
+}
+
 export async function triggerNativeShareIfSupported(
   prepared: PreparedShareFile[]
 ): Promise<{ shared: boolean; reason?: string }> {
@@ -150,18 +179,32 @@ export async function triggerNativeShareIfSupported(
     typeof navigator.canShare === 'function'
   ) {
     try {
-      const payload: ShareData = {
-        files,
-        title: 'Đăng lên TikTok qua ClipFlow',
-        text: `${files.length} tệp media đã chuẩn hóa từ ClipFlow`,
-      };
+      // iOS Safari rejects or hides media targets when title/text are mixed with files.
+      // Passing { files } alone ensures "Save Image / Save Video" and media share extensions work.
+      const iOS = isIOSDevice();
+      const payload: ShareData = iOS
+        ? { files }
+        : {
+            files,
+            title: 'Đăng lên TikTok qua ClipFlow',
+            text: `${files.length} tệp media đã chuẩn hóa từ ClipFlow`,
+          };
+
       if (navigator.canShare(payload)) {
         await navigator.share(payload);
         return { shared: true };
       }
+
+      // Fallback try with { files } only on non-iOS browsers that disallow title+files
+      if (!iOS && navigator.canShare({ files })) {
+        await navigator.share({ files });
+        return { shared: true };
+      }
+
       return {
         shared: false,
-        reason: 'Trình duyệt hiện tại chưa hỗ trợ chia sẻ trực tiếp tệp qua bảng chia sẻ hệ thống.',
+        reason:
+          'Trình duyệt hiện tại chưa hỗ trợ chia sẻ trực tiếp tệp. Hãy tải tệp chuẩn rồi mở ứng dụng TikTok.',
       };
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
@@ -169,14 +212,16 @@ export async function triggerNativeShareIfSupported(
       }
       return {
         shared: false,
-        reason: 'Không thể mở bảng chia sẻ hệ thống trong môi trường hiện tại — sử dụng tải xuống hoặc mở TikTok bên dưới.',
+        reason:
+          'Không thể mở bảng chia sẻ hệ thống trong môi trường hiện tại — hãy lưu tệp chuẩn bên dưới rồi mở TikTok.',
       };
     }
   }
 
   return {
     shared: false,
-    reason: 'Thiết bị/trình duyệt này sử dụng chế độ tải tệp đã chuẩn hóa để đăng lên TikTok.',
+    reason:
+      'Trình duyệt này không hỗ trợ Web Share tệp — hãy lưu tệp chuẩn bên dưới rồi mở TikTok.',
   };
 }
 
